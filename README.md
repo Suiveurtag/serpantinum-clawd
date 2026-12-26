@@ -2,6 +2,8 @@
 
 A small pixel creature that lives on your desktop, for [Serpantinum](https://github.com/ilyamiro/serpantinum) 2.8 or newer. He walks on your windows, naps, cooks, dances to your music, and works along with your coding agents: he types while they type, and tells you when they are done or need you.
 
+Clawd was first developed for my [Serpantinum addons](https://github.com/Suiveurtag/serpantinum-addons). This is his standalone version, made for the marketplace.
+
 ![Clawd](preview.png)
 
 ## Install
