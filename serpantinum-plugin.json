@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "id": "suiveurtag.clawd",
+  "name": "@name",
+  "version": "1.0.0",
+  "description": "@description",
+  "authors": ["Suiveurtag"],
+  "license": "MIT",
+  "homepage": "https://github.com/Suiveurtag/serpantinum-clawd",
+  "tags": ["fun", "pet", "mascot", "claude", "codex", "ai", "pixel"],
+  "serpantinum": ">=2.8.0",
+  "api": 1,
+  "icon": "󰚩",
+  "i18n": "i18n",
+  "permissions": ["compositor", "media", "audio", "system", "weather", "notifications", "network", "exec"],
+  "main": "Main.qml",
+  "contributes": {
+    "windows": [
+      { "id": "pet", "file": "ClawdOverlay.qml", "autostart": false, "perScreen": true }
+    ],
+    "menuItems": [
+      { "id": "toggle", "name": "@menu_toggle", "icon": "󰚩", "action": { "ipc": "toggle" } }
+    ],
+    "settings": "ClawdSettings.qml"
+  }
+}
