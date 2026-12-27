@@ -25,7 +25,7 @@ Item {
         return prefix + (s.isSubagent ? "↳" : "-")
             + String(id || "").replace(/[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").slice(-5);
     }
-    function sessionDescription(s) { return ({ claude: "Claude Code", codex: "Codex", opencode: "OpenCode", hermes: "Hermes" })[s.agent] + (s.isSubagent ? " subagent " + s.subType : " session") + " " + identity(s); }
+    function sessionDescription(s) { return ({ claude: "Claude Code", codex: "Codex", opencode: "OpenCode", hermes: "Hermes" })[s.agent] + (s.isSubagent ? " " + Clawd.t("journal.subagent", "sub-agent") + " " + s.subType : " " + Clawd.t("journal.session", "session")) + " " + identity(s); }
     function line(s) {
         return (Clawd.followedSessionKey === s.key ? "●" : "○") + " " + ({ alert: "⚠", work: "✻", idle: "✓" })[s.phase] + " "
             + cell(identity(s), 8) + " " + cell(s.dir, 7) + " " + cell(s.isSubagent ? s.subType : s.tool, 7)
@@ -33,7 +33,7 @@ Item {
     }
 
     Timer { interval: 1000; repeat: true; running: journal.visible; triggeredOnStart: true; onTriggered: journal.now = Date.now() }
-    FontMetrics { id: metrics; font.family: "monospace"; font.pixelSize: 14 }
+    FontMetrics { id: metrics; font.family: "monospace"; font.pixelSize: Math.round(Clawd.s(14)) }
     Rectangle {
         anchors { fill: parent; leftMargin: metrics.averageCharacterWidth / 2; rightMargin: metrics.averageCharacterWidth / 2
             topMargin: metrics.height / 2; bottomMargin: metrics.height / 2 }
@@ -86,7 +86,7 @@ Item {
                 width: metrics.averageCharacterWidth * (journal.cols + 4)
                 height: metrics.height
                 Accessible.role: Accessible.RadioButton
-                Accessible.name: journal.sessionDescription(sessionRow.modelData) + (Clawd.followedSessionKey === sessionRow.modelData.key ? ", followed" : "")
+                Accessible.name: journal.sessionDescription(sessionRow.modelData) + (Clawd.followedSessionKey === sessionRow.modelData.key ? ", " + Clawd.t("journal.followed", "followed") : "")
                 Accessible.checkable: true
                 Accessible.checked: Clawd.followedSessionKey === sessionRow.modelData.key
                 activeFocusOnTab: true

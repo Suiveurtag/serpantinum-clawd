@@ -5,8 +5,9 @@ import Quickshell.Hyprland
 import "js/world.mjs" as World
 
 // What Clawd knows of the desktop, in global logical px; the only owner of his Hyprland sockets (windows, cursor).
-// Windows come from the raw socket (j/clients): Hyprland.toplevels keeps closed windows. Polled every 240 ms (60 ms
-// while he rides a window), plus filtered raw events; low motion: events + a 3 s heartbeat; asleep: events only.
+// Windows come from the raw socket (j/clients): Hyprland.toplevels keeps closed windows. Hyprland's raw events
+// ask for them, plus a 3 s heartbeat, as dragging a floating window fires none. Polled only while his place depends on a window
+// (pet.tracking): every 60 ms on one, 240 ms on his way. Low motion: events and heartbeat; asleep on the floor: events only.
 // On another compositor there are no windows for him: he lives on the floor of his screen.
 Scope {
     id: world
@@ -130,18 +131,20 @@ Scope {
     // a burst of events -> one fetch
     Timer { id: debounce; interval: 40; onTriggered: world.fetch() }
     Timer {
+        id: chase
         interval: world.pet && world.pet.riding ? 60 : 240; repeat: true
-        running: world.hypr && world.live && !!world.pet && !Clawd.lowMotion && !world.asleep
+        running: world.hypr && world.live && !!world.pet && world.pet.tracking && !Clawd.lowMotion && !world.asleep
         onTriggered: world.fetch()
     }
-    // the shell's layers (bar popups, launcher...): on layer and monitor events and every 2 s
+    // the shell's layers (bar popups, launcher...): on layer and monitor events; every 2 s only while he stands on a widget, which
+    // moves without one
     Timer { id: layerGuard; interval: 2000; onTriggered: { layerSocket.connected = false; world.layerBuffer = ""; } }
     Timer { id: layerDebounce; interval: 40; onTriggered: world.fetchLayers() }
-    Timer { interval: 2000; repeat: true; running: world.hypr && world.live && !!world.pet; onTriggered: world.fetchLayers() }
-    // low motion; or asleep on a window, so he still falls if it is dragged away
+    Timer { interval: 2000; repeat: true; running: world.hypr && world.live && !!world.pet && !!world.pet.support && world.pet.support.kind === "widget"; onTriggered: world.fetchLayers() }
+    // the heartbeat; asleep, only on a window, so he still falls if it is dragged away
     Timer {
         interval: 3000; repeat: true
-        running: world.hypr && world.live && !!world.pet && (Clawd.lowMotion || world.asleep && !!world.pet.support)
+        running: world.hypr && world.live && !!world.pet && !chase.running && (!world.asleep || !!world.pet.support)
         onTriggered: world.fetch()
     }
 
@@ -218,8 +221,9 @@ Scope {
             else if (world.cursorBuffer) world.readCursor();
         }
     }
+    // the cursor is only followed from screen to screen, and glanced at: every 2 s is enough
     Timer {
-        interval: 200; repeat: true
+        interval: 2000; repeat: true; triggeredOnStart: true
         running: world.hypr && world.live && !Clawd.lowMotion && !!world.pet && !world.asleep
         onTriggered: if (!cursorSocket.connected) cursorSocket.connected = true
     }

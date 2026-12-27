@@ -9,7 +9,7 @@
 const net = require('node:net');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { ancestors, text, clean, SOCKET } = require('./clawd-plugin-hook.js');
+const { processes, text, clean, SOCKET } = require('./clawd-plugin-hook.js');
 
 const args = process.argv.slice(2);
 const ORIGINAL = args[0] === '--' && args.length > 1 ? args.slice(1).join(' ') : null;
@@ -58,7 +58,7 @@ function run() {
     const socket = net.createConnection(SOCKET);
     socket.on('error', sendDone);
     socket.on('close', sendDone);
-    socket.end(JSON.stringify({ ...status(evt), pids: ancestors(process.ppid) }) + '\n');
+    socket.end(JSON.stringify({ ...status(evt), ...processes() }) + '\n');
   };
   process.stdin.on('data', (chunk) => {
     if (size > MAX) return;

@@ -1,6 +1,6 @@
 import QtQuick
 
-// Right-click menu, drawn as a terminal box. Escape or an outside click (the overlay's focus grab) closes it.
+// Right-click menu, drawn as a terminal box. Escape or an outside click (ClawdOverlay) closes it.
 FocusScope {
     id: menu
     required property var pet
@@ -9,7 +9,8 @@ FocusScope {
     readonly property var rows: (Clawd.chat ? ["talk"] : []).concat([pet.asleep ? "wake" : "sleep", "hide"]).concat(Clawd.can("exec") ? ["settings"] : [])
     readonly property var labels: ({ talk: Clawd.t("menu.talk", "talk"), wake: Clawd.t("menu.wake", "wake"),
         sleep: Clawd.t("menu.sleep", "sleep"), hide: Clawd.t("menu.hide", "hide"), settings: Clawd.t("menu.settings", "settings") })
-    readonly property int cols: rows.reduce((n, id) => Math.max(n, labels[id].length + 2), 12)
+    readonly property real cw: { metrics.height; return metrics.advanceWidth("m"); }   // again when the font changes
+    readonly property int cols: rows.reduce((n, id) => Math.max(n, Math.ceil(metrics.advanceWidth(labels[id]) / cw) + 2), 12)
     readonly property color accent: Clawd.theme.primary
     width: box.implicitWidth
     height: box.implicitHeight
@@ -32,7 +33,7 @@ FocusScope {
         else Clawd.openSettings();
     }
 
-    FontMetrics { id: metrics; font.family: "monospace"; font.pixelSize: 14 }
+    FontMetrics { id: metrics; font.family: "monospace"; font.pixelSize: Math.round(Clawd.s(14)) }
     Rectangle {
         // fills inside the glyph border: box-drawing strokes sit mid-cell
         anchors { fill: parent; leftMargin: metrics.averageCharacterWidth / 2; rightMargin: metrics.averageCharacterWidth / 2
@@ -49,20 +50,21 @@ FocusScope {
         }
         Repeater {
             model: menu.rows
-            Text {
+            Item {
+                id: entry
                 required property string modelData
                 required property int index
-                readonly property string label: menu.labels[modelData]
                 readonly property bool active: menu.current === index
-                text: "│ " + (active ? "> " : "  ") + label + " ".repeat(Math.max(0, menu.cols - 2 - label.length)) + " │"
-                color: active ? menu.accent : Clawd.theme.subtext0
-                font: metrics.font
+                width: (menu.cols + 4) * menu.cw; height: metrics.height
+                Text { text: "│"; color: menu.accent; font: metrics.font }
+                Text { x: 2 * menu.cw; text: (entry.active ? "> " : "  ") + menu.labels[entry.modelData]; color: entry.active ? menu.accent : Clawd.theme.subtext0; font: metrics.font }
+                Text { x: (menu.cols + 3) * menu.cw; text: "│"; color: menu.accent; font: metrics.font }
                 MouseArea {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onEntered: menu.current = parent.index
-                    onClicked: menu.choose(parent.index)
+                    onEntered: menu.current = entry.index
+                    onClicked: menu.choose(entry.index)
                 }
             }
         }

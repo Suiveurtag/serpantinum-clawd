@@ -27,22 +27,41 @@ function userBinPath(base = process.env.PATH || '') {
   return have.join(':');
 }
 
+// One private folder per answer (persona, screen picture), under a private one of our own.
+const BASE = path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), `serpantinum-clawd-chat-${process.getuid()}`);
+const open = new Set();
+function workFolder() {
+  fs.mkdirSync(BASE, { recursive: true, mode: 0o700 });
+  const st = fs.lstatSync(BASE);
+  if (!st.isDirectory() || st.isSymbolicLink() || st.uid !== process.getuid()) throw error('Unsafe chat directory');
+  fs.chmodSync(BASE, 0o700);
+  const dir = fs.mkdtempSync(path.join(BASE, `${process.pid}-`));
+  open.add(dir);
+  return dir;
+}
+function removeFolder(dir) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  open.delete(dir);
+}
+// On shutdown, synchronous: the answers still running lose their folder at once.
+function cleanup() {
+  for (const dir of [...open]) try { removeFolder(dir); } catch { /* the next start takes it */ }
+}
+// At start: what a killed process left behind (folders are named after their process).
+function sweep() {
+  let names = [];
+  try { if (fs.lstatSync(BASE).uid === process.getuid()) names = fs.readdirSync(BASE); } catch { return; }
+  for (const name of names) {
+    const pid = Number(name.split('-')[0]);
+    if (pid > 0 && pid !== process.pid && fs.existsSync(`/proc/${pid}`)) continue;
+    try { fs.rmSync(path.join(BASE, name), { recursive: true, force: true }); } catch { /* not ours to insist */ }
+  }
+}
+
 // One Codex CLI turn: prompt on stdin, persona as the instructions file, pictures as -i, no tools, no files.
 async function chat({ persona, prompt, images = [], model = DEFAULT_MODEL, timeoutMs = TIMEOUT_MS }, onDelta, signal) {
   signal.throwIfAborted();
-  const runtime = process.env.XDG_RUNTIME_DIR;
-  let base;
-  if (runtime) {
-    base = path.join(runtime, `clawd-chat-${process.getuid()}`);
-    fs.mkdirSync(base, { recursive: true, mode: 0o700 });
-    const st = fs.lstatSync(base);
-    if (!st.isDirectory() || st.isSymbolicLink() || st.uid !== process.getuid()) throw error('Unsafe chat directory');
-    fs.chmodSync(base, 0o700);
-  } else {
-    base = fs.mkdtempSync(path.join(os.tmpdir(), 'clawd-chat-'));
-  }
-  const dir = fs.mkdtempSync(path.join(base, 'codex-'));
-  fs.chmodSync(dir, 0o700);
+  const dir = workFolder();
   try {
     const empty = path.join(dir, 'empty');
     const personaFile = path.join(dir, 'persona.md');
@@ -126,9 +145,8 @@ async function chat({ persona, prompt, images = [], model = DEFAULT_MODEL, timeo
       if (signal.aborted) kill();
     });
   } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-    if (!runtime) fs.rmSync(base, { recursive: true, force: true });
+    removeFolder(dir);
   }
 }
 
-module.exports = { chat, DEFAULT_MODEL };
+module.exports = { chat, cleanup, sweep, DEFAULT_MODEL };

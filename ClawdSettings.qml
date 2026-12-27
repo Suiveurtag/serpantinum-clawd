@@ -214,24 +214,24 @@ SettingsPage {
                         Key { label: "◀"; accessibleName: page.plugin.t("set.sooner", "Sooner"); enabled: Clawd.sleepMinutes > 1; onActivated: card.nap(-1) }
                         T { text: " " + Clawd.sleepMinutes + " min "; font.bold: true }
                         Key { label: "▶"; accessibleName: page.plugin.t("set.later", "Later"); enabled: Clawd.sleepMinutes < 60; onActivated: card.nap(1) }
-                        Hint { text: "⎿ " + page.plugin.t("set.sleep_note", "of quiet, then zZ") }
+                        Hint { text: "└ " + page.plugin.t("set.sleep_note", "of quiet, then zZ") }
                     }
                     Line {
                         label: page.plugin.t("set.outfit", "outfit")
                         Check { settingKey: "catboy"; on: Clawd.catboy; name: page.plugin.t("set.catboy", "cat ears") }
                         Dot {}
                         Check { settingKey: "christmas"; on: Clawd.christmas; name: page.plugin.t("set.christmas", "christmas") }
-                        Hint { text: "⎿ " + page.plugin.t("set.outfit_note", "a Santa hat, and festive things to do") }
+                        Hint { text: "└ " + page.plugin.t("set.outfit_note", "a Santa hat, and festive things to do") }
                     }
                     Line {
                         label: page.plugin.t("set.motion", "motion")
                         Check { settingKey: "lowMotion"; on: Clawd.lowMotion; name: page.plugin.t("set.low_motion", "reduced") }
-                        Hint { text: "⎿ " + page.plugin.t("set.low_motion_note", "fewer animations, less work for the computer") }
+                        Hint { text: "└ " + page.plugin.t("set.low_motion_note", "fewer animations, less work for the computer") }
                     }
                     Line {
                         label: page.plugin.t("set.summon", "summon")
                         Key { label: "[ " + page.plugin.t("set.summon_here", "call him here") + " ]"; onActivated: card.summon() }
-                        Hint { visible: card.summoned; color: card.accent; text: "⎿ " + page.plugin.t("set.on_his_way", "on his way") }
+                        Hint { visible: card.summoned; color: card.accent; text: "└ " + page.plugin.t("set.on_his_way", "on his way") }
                     }
 
                     Head { text: page.plugin.t("set.around", "around him") }
@@ -240,12 +240,12 @@ SettingsPage {
                         Check { settingKey: "world"; on: Clawd.world; name: page.plugin.t("set.windows", "windows") }
                         Dot { visible: Clawd.world }
                         Check { visible: Clawd.world; settingKey: "follow"; on: Clawd.follow; name: page.plugin.t("set.follow", "follow") }
-                        Hint { text: "⎿ " + page.plugin.t("set.world_note", "sits on your windows, follows your pointer to other screens. Hyprland only") }
+                        Hint { text: "└ " + page.plugin.t("set.world_note", "sits on your windows, follows your pointer to other screens. Hyprland only") }
                     }
                     Line {
                         label: page.plugin.t("set.reactions", "reacts to")
                         Pick { settingKey: "reactions"; values: ["all", "quiet", "off"]; current: Clawd.reactions; names: ({ off: page.plugin.t("set.urgent", "urgent only") }) }
-                        Hint { text: "⎿ " + ({ all: page.plugin.t("set.all_note", "music, notifications, new windows, weather, battery"), quiet: page.plugin.t("set.quiet_note", "weather, a low battery and song titles"),
+                        Hint { text: "└ " + ({ all: page.plugin.t("set.all_note", "music, notifications, new windows, weather, battery"), quiet: page.plugin.t("set.quiet_note", "weather, a low battery and song titles"),
                             off: page.plugin.t("set.urgent_note", "an almost empty battery and critical notifications") })[Clawd.reactions] }
                     }
 
@@ -283,12 +283,12 @@ SettingsPage {
                     Line {
                         label: page.plugin.t("set.thoughts", "thoughts")
                         Pick { settingKey: "thoughts"; values: ["full", "verbs", "off"]; current: Clawd.thoughts }
-                        Hint { text: "⎿ " + page.plugin.t("set.thoughts_note", "above his head while an agent works") }
+                        Hint { text: "└ " + page.plugin.t("set.thoughts_note", "above his head while an agent works") }
                     }
                     Line {
                         label: page.plugin.t("set.effort", "effort")
                         Check { settingKey: "effortColors"; on: Clawd.effortColors; name: page.plugin.t("set.colours", "colours") }
-                        Hint { text: "⎿ " + page.plugin.t("set.effort_note", "tints him by the effort of the agent: point at a level to try it on him, click to switch it off") }
+                        Hint { text: "└ " + page.plugin.t("set.effort_note", "tints him by the effort of the agent: point at a level to try it on him, click to switch it off") }
                     }
                     Repeater {
                         model: Clawd.effortColors ? [
@@ -329,7 +329,7 @@ SettingsPage {
                                                     required property string modelData
                                                     required property int index
                                                     text: modelData; font.bold: true; font.strikeout: !level.on
-                                                    color: level.on ? Clawd.effortLabelColor(level.look, index / Math.max(1, level.modelData[1].length - 1), point.containsMouse ? card.effortTime : 0) : card.faint
+                                                    color: level.on ? Clawd.effortLabelColor(level.look, index / Math.max(1, level.modelData[1].length - 1), point.containsMouse ? card.effortTime : 0, card.color) : card.faint
                                                 }
                                             }
                                         }
@@ -352,7 +352,7 @@ SettingsPage {
                     Line {
                         label: page.plugin.t("set.talk", "talk")
                         Check { settingKey: "chat"; on: Clawd.chat; enabled: page.canChat; name: page.plugin.t("set.on", "on") }
-                        Hint { text: "⎿ " + (page.canChat ? page.plugin.t("set.chat_hint", "double click him to chat") : page.plugin.t("set.no_chat", "needs the permissions network and run commands")) }
+                        Hint { text: "└ " + (page.canChat ? page.plugin.t("set.chat_hint", "double click him to chat") : page.plugin.t("set.no_chat", "needs the permissions network and run commands")) }
                     }
                     Say { visible: Clawd.chat; text: page.plugin.t("set.chat_note", "your message, the talk so far and what your agents are doing go to the provider below. A picture of your screen goes with it only when you click [look]") }
                     Line {
@@ -361,19 +361,27 @@ SettingsPage {
                         Pick { settingKey: "chatProvider"; values: ["codex", "api", "local"]; current: Clawd.chatProvider }
                         Hint {
                             color: status.last && status.last.signedIn ? page.plugin.theme.green : card.dim
-                            text: "⎿ " + ({ codex: page.plugin.t("set.codex_note", "ChatGPT, through Codex"), api: page.plugin.t("set.api_note", "any OpenAI-compatible API"), local: page.plugin.t("set.local_note", "Ollama or another server of yours") })[Clawd.chatProvider] + " · " + status.text_
+                            text: "└ " + ({ codex: page.plugin.t("set.codex_note", "ChatGPT, through Codex"), api: page.plugin.t("set.api_note", "any OpenAI-compatible API"), local: page.plugin.t("set.local_note", "Ollama or another server of yours") })[Clawd.chatProvider] + " · " + status.text_
                         }
                     }
-                    Line {
-                        visible: Clawd.chat && Clawd.chatProvider !== "codex"
-                        label: page.plugin.t("set.model", "model")
-                        Field { value: Clawd.chatModel; placeholder: Clawd.chatProvider === "api" ? "gpt-4o-mini" : "llama3.2"; onCommitted: text => Clawd.save("chatModel", text) }
-                        Hint { text: "⎿ " + page.plugin.t("set.empty", "empty = default") }
-                    }
-                    Line {
-                        visible: Clawd.chat && Clawd.chatProvider !== "codex"
-                        label: page.plugin.t("set.url", "url")
-                        Field { cells: 40; value: Clawd.chatUrl; placeholder: Clawd.chatProvider === "api" ? "https://api.openai.com/v1" : "http://127.0.0.1:11434/v1"; onCommitted: text => Clawd.save("chatUrl", text) }
+                    // a field for each service, so that switching never carries an address or a model over to the other one
+                    Repeater {
+                        model: [{ id: "api", model: "gpt-4o-mini", url: "https://api.openai.com/v1" }, { id: "local", model: "llama3.2", url: "http://127.0.0.1:11434/v1" }]
+                        Column {
+                            id: service
+                            required property var modelData
+                            visible: Clawd.chat && Clawd.chatProvider === modelData.id
+                            width: parent.width
+                            Line {
+                                label: page.plugin.t("set.model", "model")
+                                Field { value: Clawd.chatSetting("chatModel", service.modelData.id); placeholder: service.modelData.model; onCommitted: text => Clawd.save("chatModel_" + service.modelData.id, text) }
+                                Hint { text: "└ " + page.plugin.t("set.empty", "empty = default") }
+                            }
+                            Line {
+                                label: page.plugin.t("set.url", "url")
+                                Field { cells: 40; value: Clawd.chatSetting("chatUrl", service.modelData.id); placeholder: service.modelData.url; onCommitted: text => Clawd.save("chatUrl_" + service.modelData.id, text) }
+                            }
+                        }
                     }
                     Line {
                         visible: Clawd.chat && Clawd.chatProvider === "api"
@@ -388,7 +396,7 @@ SettingsPage {
                                 if (text && brain) brain.rpc("key", { key: text }, () => { if (status) status.check(); });
                             }
                         }
-                        Hint { text: "⎿ " + page.plugin.t("set.key_note", "kept in a file only you can read") }
+                        Hint { text: "└ " + page.plugin.t("set.key_note", "kept in a file only you can read") }
                     }
 
                     Item { width: 1; height: card.lh * 0.5 }
@@ -580,8 +588,8 @@ SettingsPage {
         implicitHeight: card.rowH
         HoverHandler { id: hover }
         T { anchors.verticalCenter: parent.verticalCenter; text: ">"; color: hover.hovered ? card.accent : card.faint; font.bold: hover.hovered }
-        T { x: 2 * card.cw; anchors.verticalCenter: parent.verticalCenter; text: line.label }
-        Row { id: controls; x: 13 * card.cw; anchors.verticalCenter: parent.verticalCenter }
+        T { id: name; x: 2 * card.cw; anchors.verticalCenter: parent.verticalCenter; text: line.label }
+        Row { id: controls; x: 13 * card.cw; y: name.y }   // from the same top: a taller glyph in a hint must not lift the controls
     }
 
     // Pieces of a line: a dot between two controls, a remark at its end, a remark on lines of its own, a title.

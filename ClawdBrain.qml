@@ -12,7 +12,36 @@ Scope {
     property int count: 0
     property int restarts: 0
     property bool wanted: false
-    signal delta(string id, string text)
+    // The talk itself, shared by the panel of every screen and kept while it is closed.
+    property var history: []       // [{role: "user" | "clawd", text}]
+    property string draft: ""      // the answer streaming in
+    property string failure: ""    // why the last question got no answer: signin | busy | stopped | running | failed
+    property bool asking: false
+    property string asked: ""      // the pending question, not in the sidecar's history yet
+    property string askId: ""
+    signal answered(bool ok)
+
+    function load() {
+        rpc("history", {}, d => {
+            if (!d || !d.ok || !Array.isArray(d.history)) return;
+            const list = d.history.map(h => ({ role: h.role === "user" ? "user" : "clawd", text: String(h.text || "") }));
+            history = asking && asked ? list.concat([{ role: "user", text: asked }]) : list;
+        });
+    }
+    function ask(args) {
+        if (asking) return;
+        draft = ""; failure = ""; asking = true; asked = args.text;
+        history = history.concat([{ role: "user", text: asked }]);
+        askId = rpc("send", args, d => {
+            const forgotten = !asked;   // [clear] while it was coming
+            asking = false; asked = ""; askId = ""; draft = "";
+            if (forgotten) { answered(false); return; }
+            if (d && d.ok) history = history.concat([{ role: "clawd", text: String(d.text || "") }]);
+            else failure = d && d.code || "failed";
+            answered(!!(d && d.ok));
+        });
+    }
+    function forget() { rpc("forget", {}, () => {}); history = []; draft = ""; failure = ""; asked = ""; }
 
     // cb({ok, ...}) gets the result's data (or a synthetic failure); returns the request id.
     function rpc(method, args, cb, timeoutMs) {
@@ -36,7 +65,7 @@ Scope {
         let m = null;
         try { m = JSON.parse(line); } catch (error) { return; }
         restarts = 0;
-        if (m.t === "chat.delta") brain.delta(m.id, String(m.text || ""));
+        if (m.t === "chat.delta") { if (m.id === askId) draft += String(m.text || ""); }
         else if (m.t === "chat.result") finish(m.id, m.data || { ok: false, code: "failed" });
     }
 

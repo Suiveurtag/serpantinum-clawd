@@ -22,6 +22,8 @@ QtObject {
     }
     function s(px) { return plugin ? plugin.s(px) : px; }
     function t(key, text) { return plugin ? plugin.t(key, text) : text; }
+    // A list of words in one translation, separated by |.
+    function words(key, list) { return t(key, list.join("|")).split("|").map(w => w.trim()).filter(w => w); }
     function can(permission) { return !!plugin && plugin.permissions.has(permission); }
     function setting(key, or) { const v = plugin ? plugin.setting(key) : undefined; return v !== undefined ? v : or !== undefined ? or : Defaults.SETTINGS[key]; }
     function save(key, value) { if (plugin) plugin.setSetting(key, value); }
@@ -46,10 +48,11 @@ QtObject {
     // Talk to him in a terminal panel (node sidecar). Off until the user turns it on.
     readonly property bool chat: setting("chat") === true && can("exec") && can("network")
     // Where his answers come from: codex (ChatGPT subscription), api (OpenAI-compatible hosted API), local (Ollama, llama.cpp, LM Studio...).
-    // chatModel / chatUrl empty = the provider default.
+    // Each provider has its own model and address (chatModel_api, chatUrl_local...); empty = its default.
     readonly property string chatProvider: oneOf("chatProvider", ["codex", "api", "local"])
-    readonly property string chatModel: String(setting("chatModel"))
-    readonly property string chatUrl: String(setting("chatUrl"))
+    function chatSetting(name, provider) { return provider === "codex" ? "" : String(setting(name + "_" + provider)); }
+    readonly property string chatModel: chatSetting("chatModel", chatProvider)
+    readonly property string chatUrl: chatSetting("chatUrl", chatProvider)
     readonly property bool catboy: setting("catboy") === true
     // Christmas: his Santa hat (over the catboy's ears too), festive working loops, fidgets and activities.
     readonly property bool christmas: setting("christmas") === true
@@ -139,8 +142,10 @@ QtObject {
     property var observed: ({})
     property bool petAsleep: false    // set by the mounted ClawdPet: no polling while he sleeps
     property var bubble: null      // {key, kind: permission | done | waiting | error, text}
-    property int staleMs: 120000
-    readonly property var verbs: Defaults.VERBS   // the spinner line over his head
+    property int staleMs: 120000     // a session quiet for this long is looked at: see purge
+    readonly property int subMs: 3600000   // a sub-agent quiet for this long is gone (its SubagentStop was lost)
+    property real checkedAt: 0
+    readonly property var verbs: words("verbs", Defaults.VERBS)   // the spinner line over his head
     readonly property string activity: {
         if (followedSessionKey) {
             const selected = sessionChoice(followedSessionKey);
@@ -161,7 +166,7 @@ QtObject {
         return agent === "claude" && level === "ultracode" ? Effort.style(agent, "high", 2) : Effort.style(agent, level === "ultracode_workflow" ? "ultracode" : level, 0);
     }
     function previewEffort(agent, level) { effortPreview = previewEffortStyle(agent, level); }
-    function effortLabelColor(style, position, time) { return Effort.labelColor(style, position, time); }
+    function effortLabelColor(style, position, time, background) { return Effort.readable(Effort.labelColor(style, position, time), String(background)); }
     function effortColor(step) { return Effort.textColor(effortStyle, step); }
     function effortSparks() { return Effort.sparks(effortStyle); }
     function effortShift(style) { return Effort.shift(style); }
@@ -228,8 +233,8 @@ QtObject {
     function activeSub(s) {
         let best = null;
         for (const sub of subList(s)) if ((sub.model || Number.isFinite(sub.tokens)) && (!best || sub.last >= best.last)) best = sub;
-        // a sub-agent in one long reply fires no hooks for a while: kept until its SubagentStop (or 10 min, as pruned in ingest)
-        return best && Date.now() - best.last < 600000 ? best : null;
+        // a sub-agent in one long reply fires no hooks for a while: kept until its SubagentStop (or subMs, as pruned in ingest)
+        return best && Date.now() - best.last < subMs ? best : null;
     }
     // What the info cycle can show for a session, strained values flagged. With sub-agents running, one more entry gives
     // their count with the model and context (last reply's input tokens over the window) of the one that moved last.
@@ -238,10 +243,10 @@ QtObject {
         const out = [], pct = v => Math.round(v) + "%", sub = activeSub(s), count = subList(s).length;
         if (s.model) out.push({ text: s.model + (s.effort ? " · " + s.effort : ""), warn: false });
         if (Number.isFinite(s.ctx)) out.push({ text: "ctx " + pct(s.ctx), warn: s.ctx >= 80 });
-        if (s.isSubagent && Number.isFinite(s.tokens)) out.push({ text: Math.round(s.tokens / 1000) + "k tokens", warn: false });
+        if (s.isSubagent && Number.isFinite(s.tokens)) out.push({ text: t("info.tokens", "{n}k tokens").replace("{n}", Math.round(s.tokens / 1000)), warn: false });
         if (!s.isSubagent && count > 0) {
             const subCtx = sub && Number.isFinite(sub.tokens) && s.ctx_size > 0 ? sub.tokens / s.ctx_size * 100 : undefined;
-            out.push({ text: count + " sub-agent" + (count > 1 ? "s" : "") + (sub && sub.model ? " · " + modelName(sub.model) : "") + (Number.isFinite(subCtx) ? " · ctx " + pct(subCtx) : ""),
+            out.push({ text: (count > 1 ? t("info.subagents", "{n} sub-agents") : t("info.subagent", "{n} sub-agent")).replace("{n}", count) + (sub && sub.model ? " · " + modelName(sub.model) : "") + (Number.isFinite(subCtx) ? " · ctx " + pct(subCtx) : ""),
                        warn: Number.isFinite(subCtx) && subCtx >= 80 });
         }
         if (Number.isFinite(s.cost)) out.push({ text: "$" + s.cost.toFixed(2), warn: false });
@@ -279,6 +284,7 @@ QtObject {
         const dir = str(e.dir, 40) || (was ? was.dir : "");
         const where = dir || e.agent;
         const pids = Array.isArray(e.pids) ? e.pids.filter(p => Number.isInteger(p) && p > 1).slice(0, 16) : [];
+        const proc = /^\d{1,10}:\d{1,20}:\d{1,20}$/.test(e.proc) ? e.proc : "";   // the agent's process, "pid:start time:pid namespace"
         const now = Date.now();
         const model = str(e.model, 40);
         const effort = str(e.effort, 16);   // Codex hooks read it from the rollout; Claude's comes with the Status line
@@ -286,7 +292,7 @@ QtObject {
         // stats, verb and target carry over; extra overrides
         const set = (phase, tool, fresh, extra) => {
             next[key] = Object.assign({ target: "" }, was, { agent: e.agent, dir, phase, last: now, tool: tool !== undefined ? tool : was ? was.tool : "",
-                pids: pids.length ? pids : was ? was.pids : [], since: !fresh && was ? was.since : now }, model ? { model } : {}, effort ? { effort } : {}, extra || {});
+                pids: pids.length ? pids : was ? was.pids : [], since: !fresh && was ? was.since : now }, model ? { model } : {}, effort ? { effort } : {}, proc ? { proc } : {}, extra || {});
         };
         let react = "";
         switch (e.event) {
@@ -316,7 +322,10 @@ QtObject {
         case "Notification":
             if (e.notification_type === "permission_prompt") { set("alert"); say(key, "permission", "⚠ " + t("bubble.permission", "permission") + " · " + where); }
             else if (["idle_prompt", "agent_needs_input"].indexOf(e.notification_type) >= 0) {
-                if (was) set(was.phase);
+                // idle_prompt: back at its prompt, which is all an interrupted turn says (it fires no Stop)
+                const rests = e.notification_type === "idle_prompt" && !sid && !subList(was).length;
+                if (was) set(rests ? "idle" : was.phase);
+                if (rests) dismiss(key, "permission");
                 if (!bubble || bubble.kind !== "permission") say(key, "waiting", "… " + t("bubble.waiting", "waiting") + " · " + where);
             } else return;
             break;
@@ -332,6 +341,7 @@ QtObject {
             // the status line relay: stats only, never a phase change (an unknown session starts idle)
             const s = Object.assign({ agent: e.agent, phase: "idle", last: now, tool: "", target: "", pids, since: now }, was, { dir });
             if (pids.length) s.pids = pids;
+            if (proc) s.proc = proc;
             if (model) s.model = model;
             if (str(e.effort, 16)) s.effort = str(e.effort, 16);
             for (const k of ["ctx", "ctx_size", "cost", "five_hour", "seven_day", "five_hour_resets", "seven_day_resets"]) if (typeof e[k] === "number" && Number.isFinite(e[k])) s[k] = e[k];
@@ -382,7 +392,7 @@ QtObject {
                 else delete child.ended;
                 subs[sid] = child;
             }
-            const live = Object.entries(subs).filter(([, v]) => v.ended ? now - v.ended < 30000 : now - v.last < 600000).sort((a, b) => b[1].last - a[1].last).slice(0, 12);
+            const live = Object.entries(subs).filter(([, v]) => v.ended ? now - v.ended < 30000 : now - v.last < subMs).sort((a, b) => b[1].last - a[1].last).slice(0, 12);
             next[key] = Object.assign({}, base, { subs: live.reduce((o, [k, v]) => Object.assign(o, { [k]: v }), {}) });  // no Object.fromEntries in QML's engine
         }
         sessions = next;
@@ -524,20 +534,46 @@ QtObject {
     function dismiss(key, kind) {
         if (bubble && (key === undefined || bubble.key === key) && (kind === undefined || bubble.kind === kind)) bubble = null;
     }
-    // A pending permission never times out: the agent really is waiting for the user.
+    // Quiet sessions: an idle one goes; one at work (or waiting for a permission) stays until its Stop, its SessionEnd or the end
+    // of its process, however long its build takes. 2 h without a process we can see (none known, or in a sandbox).
     function purge() {
-        const now = Date.now(), next = {};
+        const now = Date.now(), next = {}, quiet = [];
         let changed = false;
         for (const [key, s] of Object.entries(sessions)) {
             if (s.simulated) { next[key] = s; continue; }
-            if (now - s.last >= (s.phase === "alert" ? 7200000 : staleMs)) { changed = true; continue; }
-            const subs = Object.entries(s.subs || {}).filter(([, sub]) => sub.ended ? now - sub.ended < 30000 : now - sub.last < 600000);
+            if (now - s.last >= staleMs) {
+                if (s.phase === "idle" || (!s.proc || s.hidden) && now - s.last >= 7200000) { changed = true; dismiss(key, "permission"); continue; }
+                if (s.proc && !s.hidden) quiet.push(key);
+            }
+            const subs = Object.entries(s.subs || {}).filter(([, sub]) => sub.ended ? now - sub.ended < 30000 : now - sub.last < subMs);
             if (subs.length !== Object.keys(s.subs || {}).length) {
                 next[key] = Object.assign({}, s, { subs: subs.reduce((o, [id, sub]) => Object.assign(o, { [id]: sub }), {}) });
+                if (s.subOnly && !subs.some(([, sub]) => !sub.ended)) next[key].phase = "idle";
                 changed = true;
             } else next[key] = s;
         }
         if (changed) sessions = next;
+        if (quiet.length && now - checkedAt >= 30000 && can("exec")) { checkedAt = now; check(quiet); }
+    }
+    // Drops the quiet sessions whose process is gone: /proc/<pid>/stat is missing, or starts at another time (a reused pid).
+    function check(keys) {
+        const procs = keys.map(key => sessions[key].proc);
+        plugin.exec(["sh", "-c", 'readlink /proc/self/ns/pid; cat "$@" 2>/dev/null; exit 0', "sh"].concat(procs.map(p => "/proc/" + p.split(":")[0] + "/stat")), (code, out) => {
+            const lines = String(out || "").split("\n").filter(l => l), space = String(lines.shift() || "").replace(/\D/g, "");
+            if (code !== 0 || !space) return;
+            const live = lines.map(l => l.split(" ")[0] + ":" + l.slice(l.lastIndexOf(")") + 2).split(" ")[19] + ":" + space);
+            const next = Object.assign({}, sessions);
+            let changed = false;
+            keys.forEach((key, i) => {
+                const s = next[key];
+                if (!s || s.proc !== procs[i] || Date.now() - s.last < staleMs || live.indexOf(procs[i]) >= 0) return;
+                changed = true;
+                if (procs[i].split(":")[2] !== space) { next[key] = Object.assign({}, s, { hidden: true }); return; }
+                delete next[key];
+                dismiss(key);
+            });
+            if (changed) sessions = next;
+        });
     }
     readonly property QtObject purgeTimer: Timer {
         interval: Math.min(10000, clawd.staleMs / 4); repeat: true

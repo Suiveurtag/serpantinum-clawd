@@ -125,3 +125,17 @@ export function labelColor(st, x, time) {
   if (st.mode === 6) return palette(INFINITY, x * 2 - t * 0.45);
   return st.color;
 }
+
+// hex as it can be read on bg: on a light background it is darkened until its contrast reaches 4.5, on a dark one it stays.
+function channels(hex) { const h = String(hex).slice(-6), out = []; for (let i = 0; i < 6; i += 2) out.push(parseInt(h.slice(i, i + 2), 16)); return out; }
+function luminance(rgb) {
+  const l = rgb.map(v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+}
+export function readable(hex, bg) {
+  const back = luminance(channels(bg));
+  if (!(back > 0.4)) return hex;
+  let rgb = channels(hex);
+  for (let i = 0; i < 40 && (back + 0.05) / (luminance(rgb) + 0.05) < 4.55; i++) rgb = rgb.map(v => v * 0.93);
+  return '#' + rgb.map(v => ('0' + Math.round(v).toString(16)).slice(-2)).join('');
+}

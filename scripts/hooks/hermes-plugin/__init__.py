@@ -37,6 +37,17 @@ def _pids():
     return pids
 
 
+def _owner():
+    """This process as "pid:start time:pid namespace": Clawd keeps a quiet session for as long as it lives."""
+    try:
+        stat = Path(f"/proc/{os.getpid()}/stat").read_text()
+        start = stat[stat.rfind(")") + 2:].split()[19]
+        space = re.sub(r"\D", "", os.readlink("/proc/self/ns/pid"))
+        return f"{os.getpid()}:{start}:{space}"
+    except (OSError, IndexError):
+        return ""
+
+
 def _send(event, **values):
     session_id = _clean(values.pop("session_id", ""))
     if not session_id or event not in {
@@ -44,7 +55,7 @@ def _send(event, **values):
         "Notification", "SubagentStart", "SubagentStop", "Stop", "StopFailure", "Interrupt", "SessionEnd",
     }:
         return
-    payload = {"agent": "hermes", "event": event, "session_id": session_id, "pids": _pids(), **values}
+    payload = {"agent": "hermes", "event": event, "session_id": session_id, "pids": _pids(), "proc": _owner(), **values}
     try:
         connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         connection.settimeout(0.05)

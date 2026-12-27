@@ -7,23 +7,27 @@ FocusScope {
     required property var pet
     property var brain: null
     property Item anchor: null
-    property var history: []       // [{role: "user" | "clawd", text}]
-    property string draft: ""      // the answer streaming in
-    property string note: ""       // an error line
-    property bool pending: false
+    readonly property bool pending: !!brain && brain.asking
     property bool slow: false      // pending for a while: "thinking"
-    property string reqId: ""
     readonly property int cols: 40
     readonly property int rowsShown: 8
     readonly property color accent: Clawd.theme.primary
-    readonly property real cw: metrics.advanceWidth("m")
+    readonly property real cw: { metrics.height; return metrics.advanceWidth("m"); }   // again when the font changes
+    readonly property string note: {
+        const code = brain ? brain.failure : "";
+        return !code || code === "stopped" ? "" : code === "signin" ? (Clawd.chatProvider === "codex" ? Clawd.t("chat.signin", "✗ sign in: codex login") : Clawd.t("chat.key", "✗ check the API key"))
+            : code === "busy" ? Clawd.t("chat.busy", "… busy, try later") : code === "running" ? Clawd.t("chat.running", "… still thinking") : Clawd.t("chat.failed", "✗ failed");
+    }
+    // The last rows that fit, built from the end: the talk may be long.
     readonly property var lines: {
-        const out = [];
-        const add = (prefix, text, color) => wrap(text, cols - 2).forEach((l, i) => out.push({ text: (i ? "  " : prefix) + l, color }));
-        for (const h of history) add(h.role === "user" ? "> " : "✻ ", h.text, h.role === "user" ? Clawd.theme.subtext0 : Clawd.theme.text);
-        if (draft) add("✻ ", draft, Clawd.theme.text);
-        if (note) out.push({ text: note, color: Clawd.theme.peach });
-        else if (pending && slow && !draft) out.push({ text: Clawd.t("chat.thinking", "… thinking"), color: Clawd.theme.subtext0 });
+        let out = [];
+        const width = (cols - 2) * cw;
+        const add = (prefix, text, color) => { if (out.length < rowsShown) out = wrap(text, width).map((l, i) => ({ prefix: i ? "" : prefix, text: l, color })).concat(out); };
+        if (note) out.push({ prefix: "", text: note, color: Clawd.theme.peach });
+        else if (pending && slow && !brain.draft) out.push({ prefix: "", text: Clawd.t("chat.thinking", "… thinking"), color: Clawd.theme.subtext0 });
+        if (brain && brain.draft) add("✻", brain.draft, Clawd.theme.text);
+        const talk = brain ? brain.history : [];
+        for (let i = talk.length - 1; i >= 0 && out.length < rowsShown; i--) add(talk[i].role === "user" ? ">" : "✻", talk[i].text, talk[i].role === "user" ? Clawd.theme.subtext0 : Clawd.theme.text);
         return out.slice(-rowsShown);
     }
     width: top.implicitWidth
@@ -31,20 +35,29 @@ FocusScope {
     x: anchor && parent ? Math.max(8, Math.min(parent.width - width - 8, anchor.x + (anchor.width - width) / 2)) : 0
     y: anchor ? (anchor.y - height - 8 >= 8 ? anchor.y - height - 8 : anchor.y + anchor.height + 8) : 0
 
-    function wrap(text, n) {
+    // Measured, not counted: Chinese, Japanese or an emoji take more than one cell.
+    function measure(text) { return /^[\x20-\x7e]*$/.test(text) ? text.length * cw : metrics.advanceWidth(text); }
+    function wrap(text, width) {
         const out = [];
         for (const para of String(text).split("\n")) {
-            let cur = "";
-            for (let w of para.split(/\s+/)) {
-                while (w.length > n) { if (cur) { out.push(cur); cur = ""; } out.push(w.slice(0, n)); w = w.slice(n); }
-                if (!w) continue;
-                if (cur && cur.length + 1 + w.length > n) { out.push(cur); cur = w; } else cur = cur ? cur + " " + w : w;
+            let cur = "", space = false;
+            // words, and one by one the characters of the scripts written without spaces
+            for (let word of para.match(/[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]|\s+|[^\s\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]+/g) || []) {
+                if (/^\s/.test(word)) { space = true; continue; }
+                const next = cur + (cur && space ? " " : "") + word;
+                space = false;
+                if (measure(next) <= width) { cur = next; continue; }
+                if (cur) out.push(cur);
+                cur = "";
+                for (const c of word.match(/[\ud800-\udbff][\udc00-\udfff]|[^]/g)) {   // longer than a line: cut
+                    if (cur && measure(cur + c) > width) { out.push(cur); cur = ""; }
+                    cur += c;
+                }
             }
             out.push(cur);
         }
         return out;
     }
-    function pad(text) { text = String(text); return text.length >= cols ? text.slice(0, cols) : text + " ".repeat(cols - text.length); }
     function clip(text, n) { text = String(text || ""); return text.length > n ? text.slice(0, n - 1) + "…" : text; }
 
     // What Clawd knows right now, for the model: no commands, no paths (targets are already short).
@@ -62,53 +75,38 @@ FocusScope {
         }
         return parts.join("\n").slice(0, 4000);
     }
-    function load() {
-        if (!brain) return;
-        brain.rpc("history", {}, d => { if (d && d.ok && Array.isArray(d.history)) history = d.history.map(h => ({ role: h.role === "user" ? "user" : "clawd", text: String(h.text || "") })); });
-    }
     function say(raw, look) {
         let text = String(raw).trim();
         if (/^\/look(\s|$)/.test(text)) { look = true; text = text.slice(5).trim(); }
         if (look && !text) text = Clawd.t("chat.look_question", "What do you see on my screen?");
         if (!text || pending || !brain) return;
         input.text = "";
-        note = ""; draft = ""; slow = false; pending = true;
         pet.chatPhase = "wait";
-        history = history.concat([{ role: "user", text }]);
-        reqId = brain.rpc("send", { text, context: context(), look: !!look, output: Clawd.screenName, width: Math.round(chat.parent ? chat.parent.width * Screen.devicePixelRatio : 0), provider: Clawd.chatProvider, model: Clawd.chatModel, url: Clawd.chatUrl }, d => answer(d));
-        slowTimer.restart();
-    }
-    function answer(d) {
-        pending = false; slowTimer.stop(); draft = ""; reqId = "";
-        if (d && d.ok) {
-            history = history.concat([{ role: "clawd", text: String(d.text || "") }]);
-            if (visible) { pet.chatPhase = "talk"; talkTimer.restart(); } else pet.chatPhase = "";
-        } else {
-            pet.chatPhase = "";
-            const code = d && d.code;
-            note = code === "signin" ? (Clawd.chatProvider === "codex" ? Clawd.t("chat.signin", "✗ sign in: codex login") : Clawd.t("chat.key", "✗ check the API key")) : code === "busy" ? Clawd.t("chat.busy", "… busy, try later") : code === "stopped" ? "" : code === "running" ? Clawd.t("chat.running", "… still thinking") : Clawd.t("chat.failed", "✗ failed");
-        }
-        if (visible) input.forceActiveFocus();
-    }
-    function forget() {
-        if (!brain) return;
-        brain.rpc("forget", {}, () => {});
-        history = []; draft = ""; note = "";
+        brain.ask({ text, context: context(), look: !!look, output: Clawd.screenName, width: Math.round(chat.parent ? chat.parent.width * Screen.devicePixelRatio : 0), provider: Clawd.chatProvider, model: Clawd.chatModel, url: Clawd.chatUrl });
     }
 
+    onPendingChanged: { slow = false; if (pending) slowTimer.restart(); else slowTimer.stop(); }
     Connections {
         target: chat.brain
-        function onDelta(id, text) { if (id === chat.reqId) { chat.draft += text; } }
+        function onAnswered(ok) {
+            if (!chat.visible) { if (!chat.pet.chatOpen) chat.pet.chatPhase = ""; return; }
+            chat.pet.chatPhase = ok ? "talk" : "";
+            if (ok) talkTimer.restart();
+            input.forceActiveFocus();
+        }
     }
     Timer { id: slowTimer; interval: 1800; onTriggered: chat.slow = true }
     Timer { id: talkTimer; interval: 2500; onTriggered: if (chat.pet.chatPhase === "talk") chat.pet.chatPhase = "" }
     onVisibleChanged: {
-        if (visible) { note = ""; load(); input.forceActiveFocus(); }
-        else if (pet.chatPhase !== "talk") pet.chatPhase = "";
+        if (visible) { if (brain) brain.load(); if (pending) pet.chatPhase = "wait"; input.forceActiveFocus(); }
+        else {
+            if (brain && !pending) brain.failure = "";
+            if (pet.chatPhase !== "talk") pet.chatPhase = "";
+        }
     }
     Keys.onEscapePressed: pet.chatOpen = false
 
-    FontMetrics { id: metrics; font.family: "monospace"; font.pixelSize: 14 }
+    FontMetrics { id: metrics; font.family: "monospace"; font.pixelSize: Math.round(Clawd.s(14)) }
     Rectangle {
         anchors { fill: parent; leftMargin: metrics.averageCharacterWidth / 2; rightMargin: metrics.averageCharacterWidth / 2
             topMargin: metrics.height / 2; bottomMargin: metrics.height / 2 }
@@ -125,12 +123,19 @@ FocusScope {
         }
         Repeater {
             model: chat.rowsShown
-            Text {
+            Item {
+                id: line
                 required property int index
                 readonly property var row: chat.lines[index - (chat.rowsShown - chat.lines.length)] || null
-                text: "│ " + chat.pad(row ? row.text : "") + " │"
-                color: row ? row.color : Clawd.theme.subtext0
-                font: metrics.font
+                width: chat.width; height: metrics.height
+                Text { text: "│"; color: chat.accent; font: metrics.font }
+                Text { x: 2 * chat.cw; text: line.row ? line.row.prefix : ""; color: line.row ? line.row.color : chat.accent; font: metrics.font }
+                Text {
+                    x: 4 * chat.cw; width: (chat.cols - 2) * chat.cw; elide: Text.ElideRight
+                    text: line.row ? line.row.text : ""; color: line.row ? line.row.color : chat.accent
+                    font: metrics.font; textFormat: Text.PlainText
+                }
+                Text { x: (chat.cols + 3) * chat.cw; text: "│"; color: chat.accent; font: metrics.font }
             }
         }
         Item {
@@ -148,7 +153,7 @@ FocusScope {
                 maximumLength: 2000
                 clip: true
                 readOnly: chat.pending
-                onAccepted: if (!chat.pending) chat.say(text, false)
+                onAccepted: chat.say(text, false)
                 Keys.onEscapePressed: chat.pet.chatOpen = false
             }
             Text { x: (chat.cols + 3) * chat.cw; text: "│"; color: chat.accent; font: metrics.font }
@@ -159,18 +164,18 @@ FocusScope {
             Text {
                 id: look
                 objectName: "clawdChatLook"
-                x: 2 * chat.cw; text: "[look]"; font: metrics.font
+                x: 2 * chat.cw; text: "[" + Clawd.t("chat.look", "look") + "]"; font: metrics.font
                 color: lookArea.containsMouse ? chat.accent : Clawd.theme.subtext0
                 MouseArea { id: lookArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chat.say(input.text, true) }
             }
             Text {
                 id: clear
                 objectName: "clawdChatClear"
-                x: 9 * chat.cw; text: "[clear]"; font: metrics.font
+                x: look.x + look.implicitWidth + chat.cw; text: "[" + Clawd.t("chat.clear", "clear") + "]"; font: metrics.font
                 color: clearArea.containsMouse ? chat.accent : Clawd.theme.subtext0
-                MouseArea { id: clearArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chat.forget() }
+                MouseArea { id: clearArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (chat.brain) chat.brain.forget() }
             }
-            Text { x: (chat.cols - 8) * chat.cw; text: "esc close"; color: Clawd.theme.surface2; font: metrics.font }
+            Text { x: (chat.cols + 1) * chat.cw - implicitWidth; text: Clawd.t("chat.close", "esc close"); color: Clawd.theme.surface2; font: metrics.font }
             Text { x: (chat.cols + 3) * chat.cw; text: "│"; color: chat.accent; font: metrics.font }
         }
         Text {

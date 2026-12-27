@@ -84,7 +84,7 @@
   "set.talk": "parler",
   "set.on": "activé",
   "set.chat_hint": "double-cliquez sur lui pour discuter",
-  "set.chat_note": "votre message, la discussion et ce que font vos agents partent vers le service ci-dessous. Une image de votre écran n'est jointe que si vous cliquez sur [look]",
+  "set.chat_note": "votre message, la discussion et ce que font vos agents partent vers le service ci-dessous. Une image de votre écran n'est jointe que si vous cliquez sur [voir]",
   "set.provider": "service",
   "set.codex_note": "ChatGPT, par Codex",
   "set.api_note": "toute API compatible OpenAI",
@@ -103,5 +103,17 @@
   "set.ready": "Prêt",
   "set.not_ready": "Pas prêt",
   "set.turn_off": "L'ENVOYER DORMIR",
-  "set.no_chat": "demande les permissions réseau et lancer des commandes"
+  "set.no_chat": "demande les permissions réseau et lancer des commandes",
+  "chat.look": "voir",
+  "chat.clear": "effacer",
+  "chat.close": "échap fermer",
+  "journal.subagent": "sous-agent",
+  "journal.session": "session",
+  "journal.followed": "suivie",
+  "info.tokens": "{n}k tokens",
+  "info.subagent": "{n} sous-agent",
+  "info.subagents": "{n} sous-agents",
+  "verbs": "Réfléchit|Médite|Bricole|Mijote|Cogite|Gigote|Empile des bits|Compte les tokens|Jongle|Gribouille|Dessine|Astique|Pétrit|Démêle|Farfouille|Infuse|Taille du bois|Bourgeonne|Laisse mijoter|Tricote|Fredonne|Marine|Assemble|Trie des pixels|Plisse les yeux|Fait les cent pas|Sautille|Complote|Tripote|S'échauffe",
+  "mumbles": "encore cinq minutes…|non, pas la limite…|ctx 99%…|mmh… des tokens…|juste un dernier commit…|ça compile… zzz|régénère… régénère…|sudo fais-moi un sandwich…|git blame… moi ?",
+  "mumbles.blanket": "…où est ma couverture|froid… couverture…|qui a pris ma couverture…"
 }

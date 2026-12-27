@@ -27,7 +27,7 @@ Claude Code, Codex, OpenCode and Hermes. None is connected until you switch it o
 
 Connecting an agent adds hooks to its own settings, after a backup, next to the hooks you already have. The hooks write to a local socket: which tool runs, the name of the file, program or site it works on, the model, the effort and the usage. Not your prompts, the answers, the search words or the full commands. All of it stays on your computer, unless you switch the chat on.
 
-**Disconnect your agents in the settings before you remove the plugin.** If you forget, the leftover commands for Claude Code and Codex check that their script exists, and do nothing once the plugin's data is gone.
+**Disconnect your agents in the settings before you remove the plugin.** If you forget, the leftover commands for Claude Code and Codex check that their script exists, and do nothing once the plugin's data is gone. The OpenCode and Hermes plugins Clawd installed stay behind: delete `~/.config/opencode/plugins/serpantinum-clawd.js` and `~/.hermes/plugins/serpantinum-clawd` yourself.
 
 ## Chat
 
@@ -38,6 +38,8 @@ Off by default. When you switch it on, you choose who answers:
 - **a server of yours**, such as Ollama on this computer
 
 Each message is sent with the last lines of the talk and a short summary of what he and your agents are doing. A picture of your screen is sent only when you click `[look]` or type `/look`. For Codex it goes through a private temporary file, deleted after the answer.
+
+Throw him off the screen hard enough and the desktop shakes: for that effect the screen is captured in memory for a moment. That picture is never saved or sent.
 
 **Reduce motion**, in the settings, calms all his animations.
 
@@ -62,7 +64,7 @@ serpantinum plugin ipc suiveurtag.clawd summon
 serpantinum plugin ipc suiveurtag.clawd play cook
 ```
 
-`toggle` hides him or brings him back, `summon` calls him to your pointer, `play` starts something: `cook`, `petpet`, `sleepwalk`, `toss`.
+`toggle` hides him or brings him back, `summon` brings him to the screen you are on, `play` starts something: `cook`, `petpet`, `sleepwalk`, `toss`.
 
 ## Credits
 

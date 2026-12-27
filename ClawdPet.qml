@@ -116,6 +116,8 @@ Item {
     property real last: 0
     property bool tired: false
     readonly property bool riding: !!support && support.kind === "win"
+    // What he does depends on where a window is right now: on one, climbing or hiding behind one, or on his way through the air.
+    readonly property bool tracking: riding || !!support && support.kind === "side" || !!hop || !!coverId || ["climb", "drag", "fall"].indexOf(mode) >= 0
     // what `cover` hides of him, px from each side; the overlays clip it
     readonly property var cut: {
         const c = cover;
@@ -548,7 +550,7 @@ Item {
         const v = Math.hypot(svx, svy), ux = svx / v, uy = svy / v;
         emit(x + width / 2 - ux * width * 0.45, y + height / 2 - uy * height * 0.45, v > 2400 ? 2 : 1, 3 + Math.min(3, v / 900), -ux * 40, -uy * 40 - 30);
     }
-    // Off the screen: the blast explodes from where he left, pointing back into the screen; he comes back on the floor, middle of his screen.
+    // Off the screen: the blast explodes from where he left, pointing back into the screen; he comes back on the floor of his screen.
     function blastKo(d, c) {
         const v = Math.hypot(throwVx, vy), ux = throwVx / v, uy = vy / v;
         const ex = Math.max(d.x, Math.min(d.x + d.w, c.x + ux * width / 2)), ey = Math.max(d.y, Math.min(d.y + d.h, c.y - height / 2 + uy * height / 2));
@@ -568,7 +570,7 @@ Item {
         Clawd.screenName = d.id;
         vy = 0;
         enter("spawn", "spawn");  // back on the floor of his screen, with his appearance animation
-        x = Math.round(d.x + (d.w - width) / 2);
+        x = homeX(d);
         y = d.floor - height;
         touch();
     }
@@ -1129,6 +1131,9 @@ Item {
         if (Math.hypot(dx, dy) <= 300) feel("window_close_near", cx, cy);
     }
 
+    // Where he appears on display d: the middle of the floor, or near its left end when nothing is reserved at the bottom, as the
+    // middle is then the shell's dock (its layer spans the whole edge, so its real width is unknown).
+    function homeX(d) { return Math.round(d.floor < d.y + d.h ? d.x + (d.w - width) / 2 : d.x + d.w * 0.08); }
     function spawn() {
         refresh();
         const f = hypr && Hyprland.focusedMonitor ? display(Hyprland.focusedMonitor.name) : null;
@@ -1141,7 +1146,7 @@ Item {
         intent = null;
         Qt.callLater(() => { Clawd.screenName = d.id; });  // not inside `here`'s own evaluation (binding loop at shell start)
         enter("spawn", "spawn");
-        x = Math.round(d.x + (d.w - width) / 2);
+        x = homeX(d);
         y = d.floor - height;
         touch();
     }
@@ -1210,7 +1215,7 @@ Item {
     }
     function mumbleNow() {
         if (mode !== "sleep") return;
-        mumble = sleepKind === "blanket" && Clawd.roll() < 0.5 ? Clawd.pick(Sleep.BLANKET_MUMBLES) : Clawd.pick(Sleep.MUMBLES);
+        mumble = sleepKind === "blanket" && Clawd.roll() < 0.5 ? Clawd.pick(Clawd.words("mumbles.blanket", Sleep.BLANKET_MUMBLES)) : Clawd.pick(Clawd.words("mumbles", Sleep.MUMBLES));
         markSleep("talk");
         mumbleTimer.restart();
     }

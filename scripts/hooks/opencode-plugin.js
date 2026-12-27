@@ -31,12 +31,20 @@ function ancestors(pid = process.pid) {
   return pids;
 }
 
+// This process as "pid:start time:pid namespace": Clawd keeps a quiet session for as long as it lives.
+function owner() {
+  try {
+    const stat = fs.readFileSync(`/proc/${process.pid}/stat`, 'utf8');
+    return `${process.pid}:${stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]}:${fs.readlinkSync('/proc/self/ns/pid').replace(/\D/g, '')}`;
+  } catch { return undefined; }
+}
+
 function send(event) {
   if (!event || typeof event.session_id !== 'string' || !event.session_id) return;
   const socket = net.createConnection(SOCKET);
   socket.setTimeout(150, () => socket.destroy());
   socket.on('error', () => {});
-  socket.end(JSON.stringify({ agent: 'opencode', pids: ancestors(), ...event }) + '\n');
+  socket.end(JSON.stringify({ agent: 'opencode', pids: ancestors(), proc: owner(), ...event }) + '\n');
 }
 
 function route(id) {

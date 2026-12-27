@@ -3,7 +3,7 @@ export const SETTINGS = {
   awake: true, scale: 4, speed: 'normal', sleep: 5, lowMotion: false, catboy: false, christmas: false,
   world: true, follow: true, reactions: 'all',
   thoughts: 'full', effortColors: true, hooks: [],
-  chat: false, chatProvider: 'codex', chatModel: '', chatUrl: '',
+  chat: false, chatProvider: 'codex', chatModel_api: '', chatUrl_api: '', chatModel_local: '', chatUrl_local: '',
 };
 
 // What the line above his head says while an agent works.

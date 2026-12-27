@@ -103,5 +103,17 @@
   "set.ready": "Ready",
   "set.not_ready": "Not ready",
   "set.turn_off": "SEND TO SLEEP",
-  "set.no_chat": "needs the permissions network and run commands"
+  "set.no_chat": "needs the permissions network and run commands",
+  "chat.look": "look",
+  "chat.clear": "clear",
+  "chat.close": "esc close",
+  "journal.subagent": "sub-agent",
+  "journal.session": "session",
+  "journal.followed": "followed",
+  "info.tokens": "{n}k tokens",
+  "info.subagent": "{n} sub-agent",
+  "info.subagents": "{n} sub-agents",
+  "verbs": "Thinking|Pondering|Tinkering|Brewing|Puzzling|Wiggling|Stacking bits|Counting tokens|Juggling|Scribbling|Doodling|Polishing|Kneading|Untangling|Rummaging|Percolating|Whittling|Sprouting|Simmering|Knitting|Humming|Marinating|Assembling|Sorting pixels|Squinting|Pacing|Hopping along|Plotting|Fiddling|Warming up",
+  "mumbles": "five more minutes…|no, not the rate limit…|ctx 99%…|mmh… tokens…|just one more commit…|it compiled… zzz|regenerate… regenerate…|sudo make me a sandwich…|git blame… me?",
+  "mumbles.blanket": "…where's my blanket|cold… blanket…|who took my blanket…"
 }

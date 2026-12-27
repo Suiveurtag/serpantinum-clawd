@@ -211,6 +211,7 @@ function serve() {
   // The desktop closes stdin when Clawd turns off: never outlive it, and stop any answer in progress.
   const shutdown = () => {
     if (current) current.ctrl.abort();
+    codex.cleanup();   // process.exit skips every finally
     process.exit(0);
   };
   input.on('close', shutdown);
@@ -220,4 +221,5 @@ function serve() {
 
 if (!DATA || !path.isAbsolute(DATA)) process.exit(1);
 api.useKeyFile(path.join(DATA, 'api-key'));
+codex.sweep();
 serve();

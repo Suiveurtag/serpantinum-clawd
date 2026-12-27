@@ -17,9 +17,12 @@ PluginWindow {
         && pet.y < here.y + here.h && pet.y + pet.height > here.y
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: -1
-    keyboardFocus: menuHere || chatHere
+    // Hyprland's focus grab brings the keyboard and closes the panels on an outside click. Anywhere else (Sway...) an on-demand
+    // surface gets no keyboard until it is clicked: the open panel takes it, and every screen's overlay catches the outside click.
+    readonly property bool catching: !Clawd.hypr && (pet.menuOpen || pet.chatOpen && Clawd.chat)
+    WlrLayershell.keyboardFocus: !menuHere && !chatHere ? WlrKeyboardFocus.None : Clawd.hypr ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
     mask: Region {
-        Region { item: hit.pressed ? overlay.contentItem : hitBox.visible ? hitBox : null }
+        Region { item: hit.pressed || overlay.catching ? overlay.contentItem : hitBox.visible ? hitBox : null }
         Region { item: menu.visible ? menu : null }
         Region { item: bubble.visible ? bubble : null }
         Region { item: journal.visible ? journal : null }
@@ -61,6 +64,17 @@ PluginWindow {
                 overlay.pet.doubleClick();
         }
         onCanceled: overlay.pet.release()
+    }
+    // While a panel is open without a focus grab: a click anywhere but on him or the panel closes it.
+    MouseArea {
+        anchors.fill: parent
+        enabled: overlay.catching
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse => {
+            if (hitBox.visible && hitBox.contains(mapToItem(hitBox, mouse.x, mouse.y))) { mouse.accepted = false; return; }
+            overlay.pet.menuOpen = false;
+            overlay.pet.chatOpen = false;
+        }
     }
     // The effort shift's show, behind him: a box around him, the whole screen for the shows with a charge (max and above).
     ShaderEffect {

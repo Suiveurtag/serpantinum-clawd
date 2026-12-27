@@ -64,6 +64,22 @@ function ancestors(pid) {
   return pids;
 }
 
+// The agent itself: the first ancestor that is not a shell, as "pid:start time:pid namespace" (a pid alone may be
+// reused, or be a sandbox's own). Clawd keeps a
+// session that has gone quiet, in a long build for example, for as long as this process lives.
+const SHELLS = ['sh', 'bash', 'dash', 'zsh', 'fish', 'ash', 'ksh', 'env', 'timeout'];
+function owner(pids) {
+  for (const pid of pids) {
+    try {
+      const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8'), end = stat.lastIndexOf(')');
+      if (SHELLS.includes(stat.slice(stat.indexOf('(') + 1, end))) continue;
+      return `${pid}:${stat.slice(end + 2).split(' ')[19]}:${fs.readlinkSync('/proc/self/ns/pid').replace(/\D/g, '')}`;
+    } catch { /* gone already */ }
+  }
+  return undefined;
+}
+const processes = () => { const pids = ancestors(process.ppid); return { pids, proc: owner(pids) }; };
+
 // A sub-agent's model and the input tokens of its last reply, read from its own transcript (Claude Code writes it next
 // to the session's: <session>/subagents/agent-<id>.jsonl). Only the tail is read; no text leaves this function.
 const SUB_TAIL = 256 * 1024;
@@ -150,9 +166,9 @@ function run() {
     const socket = net.createConnection(SOCKET);
     socket.on('error', bail);
     socket.on('close', bail);
-    socket.end(JSON.stringify({ ...slim(evt), pids: ancestors(process.ppid) }) + '\n');
+    socket.end(JSON.stringify({ ...slim(evt), ...processes() }) + '\n');
   });
 }
 
-module.exports = { slim, ancestors, text, clean, SOCKET };
+module.exports = { slim, processes, text, clean, SOCKET };
 if (require.main === module) run();
